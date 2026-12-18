@@ -38,6 +38,17 @@ struct RiceNode: Codable, Equatable {
     var width: Double? = nil
     var height: Double? = nil
     var children: [RiceNode]? = nil
+    var rotation: Double? = nil
+    var fontWeight: String? = nil
+    var imageFit: String? = nil
+    var imageShape: String? = nil
+    var imageScale: Double? = nil
+    var focalX: Double? = nil
+    var focalY: Double? = nil
+    var borderWidth: Double? = nil
+    var borderToken: String? = nil
+    var gradientEndToken: String? = nil
+    var gradientDirection: String? = nil
 }
 
 struct RiceComponent: Codable, Identifiable, Equatable {
@@ -126,6 +137,17 @@ enum RiceValidator {
               node.asset.map({ id in theme.assets.contains(where: { $0.id == id }) }) ?? true,
               node.fontDesign.map({ ["default", "rounded", "serif", "monospaced"].contains($0) }) ?? true,
               node.textAlignment.map({ ["leading", "center", "trailing"].contains($0) }) ?? true,
+              node.fontWeight.map({ ["regular", "medium", "semibold", "bold", "heavy"].contains($0) }) ?? true,
+              node.imageFit.map({ ["fill", "fit"].contains($0) }) ?? true,
+              node.imageShape.map({ ["rectangle", "rounded", "circle"].contains($0) }) ?? true,
+              node.borderToken.map({ theme.tokens[$0] != nil }) ?? true,
+              node.gradientEndToken.map({ theme.tokens[$0] != nil }) ?? true,
+              node.gradientDirection.map({ ["diagonal", "horizontal", "vertical"].contains($0) }) ?? true,
+              (node.rotation ?? 0).isFinite, (-180...180).contains(node.rotation ?? 0),
+              (node.imageScale ?? 1).isFinite, (1...4).contains(node.imageScale ?? 1),
+              (node.focalX ?? 0.5).isFinite, (0...1).contains(node.focalX ?? 0.5),
+              (node.focalY ?? 0.5).isFinite, (0...1).contains(node.focalY ?? 0.5),
+              (node.borderWidth ?? 0).isFinite, (0...12).contains(node.borderWidth ?? 0),
               (node.opacity ?? 1).isFinite, (0...1).contains(node.opacity ?? 1),
               (node.spacing ?? 0).isFinite, (0...80).contains(node.spacing ?? 0),
               (node.fontSize ?? 20).isFinite, (8...120).contains(node.fontSize ?? 20),

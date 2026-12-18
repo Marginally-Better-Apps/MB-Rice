@@ -75,6 +75,7 @@ struct RiceWidget: Widget {
                 }
         }
         .configurationDisplayName("Rice slot")
+        .contentMarginsDisabled()
         .description("A theme component that can follow your chosen slot.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
     }

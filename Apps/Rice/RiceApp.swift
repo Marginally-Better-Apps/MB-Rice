@@ -42,10 +42,13 @@ struct ShareSheet: UIViewControllerRepresentable {
     private var draftAssetFiles: [String: Data] = [:]
     private let store: RiceStore
 
-    init() {
+    init(store providedStore: RiceStore? = nil) {
         let local = RiceStore.localApp()
-        let shared = try? RiceStore.shared()
-        if let shared, (try? shared.migrateIfEmpty(from: local)) != nil,
+        let shared = providedStore == nil ? try? RiceStore.shared() : nil
+        if let providedStore {
+            store = providedStore
+            appGroupAvailable = false
+        } else if let shared, (try? shared.migrateIfEmpty(from: local)) != nil,
            (try? shared.initializeIfNeeded()) != nil {
             store = shared
             appGroupAvailable = true
@@ -65,7 +68,7 @@ struct ShareSheet: UIViewControllerRepresentable {
         if let first = draftTheme.components.first {
             loadPreviewImages(for: first)
         }
-        refreshWidgetStatus()
+        if providedStore == nil { refreshWidgetStatus() }
     }
 
     var activeTheme: RiceManifest { state.themes.first(where: { $0.id == state.activeThemeID }) ?? RicePresets.all[0] }
@@ -193,6 +196,8 @@ struct ShareSheet: UIViewControllerRepresentable {
     func saveDraft(name: String? = nil) {
         do {
             var theme = draftTheme
+            let usedAssets = theme.components.reduce(into: Set<String>()) { $0.formUnion(RiceImages.referencedIDs(in: $1.root)) }
+            theme.assets.removeAll { !usedAssets.contains($0.id) }
             if let name { theme.name = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80)) }
             guard !theme.name.isEmpty else { throw RiceValidationError.invalid("Give your theme a name.") }
             let isExistingCopy = theme.id.hasPrefix("custom-") && state.themes.contains(where: { $0.id == theme.id })
@@ -201,6 +206,8 @@ struct ShareSheet: UIViewControllerRepresentable {
                 let source = state.themes.first(where: { $0.id == draftTheme.id }) ?? draftTheme
                 var files = try store.files(for: source)
                 files.merge(draftAssetFiles) { _, new in new }
+                let declaredFiles = Set([theme.license] + theme.assets.map(\.path) + theme.assets.map(\.license))
+                files = files.filter { declaredFiles.contains($0.key) }
                 theme.id = "custom-\(UUID().uuidString.lowercased())"
                 if RicePresets.all.contains(where: { $0.id == draftTheme.id }) { theme.author = "You" }
                 try RiceValidator.validate(theme)
@@ -249,11 +256,22 @@ struct ShareSheet: UIViewControllerRepresentable {
         }
     }
 
-    func addWidgetPhoto(_ data: Data, componentID: String) async {
+    func addWidgetPhoto(_ data: Data, componentID: String, replacing index: Int? = nil) async -> Int? {
+        let original = draftTheme
         do {
+            guard let component = original.components.first(where: { $0.id == componentID }), component.root.type == "canvas" else { return nil }
+            let children = component.root.children ?? []
+            if let index {
+                guard children.indices.contains(index), children[index].type == "image" else { return nil }
+            } else {
+                guard children.count < 32 else { throw RiceValidationError.invalid("This widget has too many elements.") }
+            }
             guard data.count <= RiceLimits.archiveBytes else { throw RiceValidationError.invalid("Photo is too large") }
             guard let sanitized = await Task.detached(priority: .userInitiated, operation: { Self.sanitizePhoto(data) }).value else {
                 throw RiceValidationError.invalid("Could not use this photo")
+            }
+            guard draftTheme == original else {
+                throw RiceValidationError.invalid("The widget changed while the photo was loading. Choose the photo again.")
             }
             let id = "photo-\(UUID().uuidString.lowercased())"
             let path = "assets/\(id).jpg"
@@ -261,12 +279,24 @@ struct ShareSheet: UIViewControllerRepresentable {
             let hash = SHA256.hash(data: sanitized).map { String(format: "%02x", $0) }.joined()
             var theme = draftTheme
             guard let componentIndex = theme.components.firstIndex(where: { $0.id == componentID }),
-                  theme.components[componentIndex].root.type == "canvas" else { return }
+                  theme.components[componentIndex].root.type == "canvas" else { return nil }
             theme.assets.append(RiceAsset(id: id, path: path, mimeType: "image/jpeg", length: sanitized.count,
                                           sha256: hash, license: license))
-            var imageNode = RiceNode(type: "image", asset: id, x: 0.5, y: 0.5, width: 0.65, height: 0.55)
-            imageNode.radius = 0
-            theme.components[componentIndex].root.children = (theme.components[componentIndex].root.children ?? []) + [imageNode]
+            var nodes = children
+            let selectedIndex: Int
+            if let index {
+                nodes[index].asset = id
+                nodes[index].imageScale = 1
+                nodes[index].focalX = 0.5
+                nodes[index].focalY = 0.5
+                selectedIndex = index
+            } else {
+                var imageNode = RiceNode(type: "image", asset: id, radius: 16, x: 0.5, y: 0.5, width: 0.65, height: 0.7)
+                imageNode.imageShape = "rounded"
+                nodes.append(imageNode)
+                selectedIndex = nodes.count - 1
+            }
+            theme.components[componentIndex].root.children = nodes
             try RiceValidator.validate(theme)
             undoStack.append(draftTheme)
             redoStack.removeAll()
@@ -274,12 +304,14 @@ struct ShareSheet: UIViewControllerRepresentable {
             draftAssetFiles[license] = Data("Photo supplied by the theme creator. Rights remain with its owner.\n".utf8)
             draftTheme = theme
             previewImages[componentID, default: [:]][id] = UIImage(data: sanitized)
+            return selectedIndex
         } catch { self.error = error.localizedDescription }
+        return nil
     }
 
-    func addElement(componentID: String, type: String) {
+    @discardableResult func addElement(componentID: String, type: String) -> Int? {
         let count = draftTheme.components.first(where: { $0.id == componentID })?.root.children?.count ?? 0
-        guard count < 32 else { error = "This widget has too many elements."; return }
+        guard count < 32 else { error = "This widget has too many elements."; return nil }
         editNode(componentID: componentID, path: []) { root in
             guard root.type == "canvas" else { return }
             var node = RiceNode(type: type, token: "foreground", x: 0.5, y: 0.5, width: 0.52, height: 0.22)
@@ -290,12 +322,40 @@ struct ShareSheet: UIViewControllerRepresentable {
             if type == "gradient" { node.token = "accent"; node.width = 0.7; node.height = 0.5 }
             root.children = (root.children ?? []) + [node]
         }
+        return draftTheme.components.first(where: { $0.id == componentID })?.root.children?.count == count + 1 ? count : nil
     }
 
     func removeElement(componentID: String, index: Int) {
         editNode(componentID: componentID, path: []) { root in
             guard root.type == "canvas", root.children?.indices.contains(index) == true else { return }
             root.children?.remove(at: index)
+        }
+    }
+
+    func duplicateElement(componentID: String, index: Int) -> Int? {
+        guard let children = draftTheme.components.first(where: { $0.id == componentID })?.root.children,
+              children.indices.contains(index) else { return nil }
+        guard children.count < 32 else { error = "This widget has too many elements."; return nil }
+        editNode(componentID: componentID, path: []) { root in
+            var copy = children[index]
+            let halfWidth = (copy.width ?? 0.8) / 2
+            let halfHeight = (copy.height ?? 0.2) / 2
+            copy.x = min(max((copy.x ?? 0.5) + 0.04, halfWidth), 1 - halfWidth)
+            copy.y = min(max((copy.y ?? 0.5) + 0.04, halfHeight), 1 - halfHeight)
+            root.children?.insert(copy, at: index + 1)
+        }
+        return index + 1
+    }
+
+    func usePhotoAsBackground(componentID: String, index: Int) {
+        editNode(componentID: componentID, path: []) { root in
+            guard var children = root.children, children.indices.contains(index), children[index].type == "image" else { return }
+            var photo = children.remove(at: index)
+            photo.x = 0.5; photo.y = 0.5; photo.width = 1; photo.height = 1
+            photo.imageFit = "fill"; photo.imageShape = "rectangle"; photo.radius = 0
+            photo.rotation = 0; photo.borderWidth = 0
+            children.insert(photo, at: 0)
+            root.children = children
         }
     }
 

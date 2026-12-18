@@ -28,6 +28,7 @@
 		6BB134972AEE7DF89A324AAD /* RiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66DA58423422C83147DD926F /* RiceTests.swift */; };
 		6E013AB359950B4A6BC360A3 /* dusk-sample.ricepack in Resources */ = {isa = PBXBuildFile; fileRef = BC876291CFFFE8C3E570F189 /* dusk-sample.ricepack */; };
 		71055E74EA00B35252D53388 /* RiceContrast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA4598C24BC02181E585CB1 /* RiceContrast.swift */; };
+		74A8D31A7E3D2C02E067C929 /* RiceElementControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBC5B2CC7B746A5D481280DB /* RiceElementControls.swift */; };
 		76E854D6A777F09C0534C626 /* valid-image.ricepack in Resources */ = {isa = PBXBuildFile; fileRef = A9BBDC296744748B18CFFE14 /* valid-image.ricepack */; };
 		83E47EE375313E2014B3196B /* duplicate-json-key.ricepack in Resources */ = {isa = PBXBuildFile; fileRef = A9158F3B20AD599BBD790882 /* duplicate-json-key.ricepack */; };
 		8667A8E89559C60F42BD1003 /* RicePack.swift in Sources */ = {isa = PBXBuildFile; fileRef = D79141EFB641680CC471C974 /* RicePack.swift */; };
@@ -115,6 +116,7 @@
 		BC876291CFFFE8C3E570F189 /* dusk-sample.ricepack */ = {isa = PBXFileReference; path = "dusk-sample.ricepack"; sourceTree = "<group>"; };
 		C3EE2A78C7D966A7AAAC94B7 /* fake-length.ricepack */ = {isa = PBXFileReference; path = "fake-length.ricepack"; sourceTree = "<group>"; };
 		C6F50818FECEBCEA4AA19BDA /* Rice.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Rice.entitlements; sourceTree = "<group>"; };
+		CBC5B2CC7B746A5D481280DB /* RiceElementControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RiceElementControls.swift; sourceTree = "<group>"; };
 		D79141EFB641680CC471C974 /* RicePack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RicePack.swift; sourceTree = "<group>"; };
 		F28F1E03CB59CADC079CFF2C /* geometry-sample.ricepack */ = {isa = PBXFileReference; path = "geometry-sample.ricepack"; sourceTree = "<group>"; };
 		F62BA578772277D5EFE187C9 /* RiceModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RiceModel.swift; sourceTree = "<group>"; };
@@ -174,6 +176,7 @@
 				C6F50818FECEBCEA4AA19BDA /* Rice.entitlements */,
 				6E32EF7A803E81DD6F0608D0 /* RiceApp.swift */,
 				5FD69A4C7F6A48482D839D20 /* RiceArtwork.swift */,
+				CBC5B2CC7B746A5D481280DB /* RiceElementControls.swift */,
 				06EEF6DDDDA984CB53A6CA8E /* RiceRootView.swift */,
 			);
 			name = Rice;
@@ -392,6 +395,7 @@
 				87F4D9F5A98B978619853D0C /* RiceApp.swift in Sources */,
 				3018A5034227D2E5A91ED315 /* RiceArtwork.swift in Sources */,
 				57EB6238D91B6E8A07BD2E3D /* RiceContrast.swift in Sources */,
+				74A8D31A7E3D2C02E067C929 /* RiceElementControls.swift in Sources */,
 				A86CDD7E0DB01EA7F4505183 /* RiceImages.swift in Sources */,
 				44EEFEC1D6B6FBB21673AA48 /* RiceModel.swift in Sources */,
 				8667A8E89559C60F42BD1003 /* RicePack.swift in Sources */,
@@ -480,7 +484,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 6;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -570,7 +574,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 6;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;

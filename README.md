@@ -8,7 +8,7 @@ This repository is an early development build. It is not a release candidate. Th
 
 - Eight original built-in color themes and two declarative widget components per theme.
 - A Library with saved themes, imported themes, and built-in templates. Create keeps widget, wallpaper, and icon tools in separate screens.
-- A widget canvas with a fixed preview. Add, select, drag, resize, reorder, and remove text, clocks, symbols, shapes, gradients, and local photos. Text has font and alignment choices; elements have opacity controls. Detailed controls fold away when unused. Edits can be saved to the Library and loaded later.
+- A widget canvas with a fixed preview. Add, select, drag, resize, rotate, duplicate, reorder, and remove text, optional clocks, symbols, shapes, gradients, and local photos. Photos have fill or fit, crop and zoom controls, rounded or circular frames, borders, replacement, and a whole-widget background action. Text has font, weight, and alignment choices. Gradients have two colors and a direction. The layer list selects overlapping elements; detailed controls fold away when unused. Edits can be saved to the Library and loaded later.
 - Local `.ricepack` review, import and export. The current importer accepts uncompressed ZIP entries only.
 - Three original importable [sample packs](examples/) are included for format testing and remixing.
 - A WidgetKit extension with Home Screen small, medium and large families plus Lock Screen rectangular accessory. Widgets refer to stable slot IDs and read the app's App Group state.
@@ -29,7 +29,7 @@ xcodebuild -project Rice.xcodeproj -scheme Rice -configuration Debug -sdk iphone
 
 The project sets `IPHONEOS_DEPLOYMENT_TARGET=27.0`. With the installed iOS 26.5 SDK, Xcode warns that this target exceeds the SDK. To run the current code in an iOS 26.5 simulator, temporarily change the target in `project.yml` to 26.5 and regenerate. Restore 27.0 before committing. App Group widget sharing on a physical iPhone requires matching signed entitlements for the app and extension.
 
-The unsigned device IPA is built from a Release `iphoneos` build by placing `Rice.app` in a `Payload` directory and zipping it. See [build notes](docs/BUILD.md). A device install needs separate explicit provisioning profiles for Rice and Rice Widgets, with the same App Group in each. The current Autoloader signer passes one profile for the whole bundle, and an iOS 27 Autoloader install has reported shared widget storage unavailable. The development IPA is therefore not a verified Home Screen widget build. Reinstalling the same IPA with the same signing profile cannot grant a missing App Group.
+The unsigned device IPA is built from a Release `iphoneos` build by placing `Rice.app` in a `Payload` directory and zipping it. See [build notes](docs/BUILD.md). A device install needs separate explicit provisioning profiles for Rice and Rice Widgets, with the same App Group in each. Both profiles are now available, and the signed build is delivered privately through Gala. On October 4, the user confirmed that widget creation, styling, and a styled Home Screen widget work on their phone. Photo controls and other newly added customization still need checking on a physical device. The current Autoloader signer passes one profile for the whole bundle, so use Gala or the signed app as built.
 
 ## Format
 

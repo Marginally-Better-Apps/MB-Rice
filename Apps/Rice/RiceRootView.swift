@@ -13,6 +13,15 @@ struct RiceRootView: View {
     @State private var saveName = ""
     @State private var selectedWallpaperPhoto: PhotosPickerItem?
     @State private var selectedWidgetPhoto: PhotosPickerItem?
+    @State private var showingWidgetPhotoPicker = false
+    @State private var loadingWidgetPhoto = false
+    @State private var widgetPhotoRequest: WidgetPhotoRequest?
+
+    private struct WidgetPhotoRequest {
+        let componentID: String
+        let replacing: Int?
+        let theme: RiceManifest
+    }
     @State private var selectedComponentID = "main"
     @State private var selectedElement: Int?
 
@@ -46,14 +55,23 @@ struct RiceRootView: View {
                 } catch { model.error = error.localizedDescription }
             }
         }
+        .photosPicker(isPresented: $showingWidgetPhotoPicker, selection: $selectedWidgetPhoto, matching: .images)
         .onChange(of: selectedWidgetPhoto) { _, item in
-            guard let item, let componentID = studioComponent?.id else { return }
+            guard let item, let request = widgetPhotoRequest else { return }
+            loadingWidgetPhoto = true
             Task {
+                defer {
+                    selectedWidgetPhoto = nil
+                    widgetPhotoRequest = nil
+                    loadingWidgetPhoto = false
+                }
                 do {
                     guard let data = try await item.loadTransferable(type: Data.self) else { throw RiceValidationError.invalid("Could not read the photo") }
-                    await model.addWidgetPhoto(data, componentID: componentID)
-                    selectedElement = (studioComponent?.root.children?.count ?? 1) - 1
-                    selectedWidgetPhoto = nil
+                    guard model.draftTheme == request.theme else {
+                        throw RiceValidationError.invalid("The widget changed while the photo was loading. Choose the photo again.")
+                    }
+                    if let index = await model.addWidgetPhoto(data, componentID: request.componentID, replacing: request.replacing),
+                       studioComponent?.id == request.componentID { selectedElement = index }
                 } catch { model.error = error.localizedDescription }
             }
         }
@@ -235,76 +253,40 @@ struct RiceRootView: View {
                     .padding(.bottom, 12)
                 Divider()
                 List {
-                    if let index = selectedElement, let node = selectedNode {
-                        Section("Selected element") {
-                            if node.type == "text" {
-                                TextField("Text", text: nodeTextBinding(index))
-                            }
-                            if node.type == "clock" {
-                                Picker("Show", selection: nodeTextBinding(index)) {
-                                    Text("Time").tag("time")
-                                    Text("Date").tag("date")
-                                    Text("Weekday").tag("weekday")
-                                }
-                            }
-                            if node.type == "symbol" {
-                                Picker("Symbol", selection: nodeTextBinding(index)) {
-                                    ForEach(RiceValidator.symbols, id: \.self) { symbol in
-                                        Label(symbol.replacingOccurrences(of: ".fill", with: "").replacingOccurrences(of: ".", with: " ").capitalized, systemImage: symbol).tag(symbol)
-                                    }
-                                }
-                            }
-                            if ["text", "clock", "shape", "gradient", "symbol"].contains(node.type) {
-                                Picker("Color", selection: nodeTokenBinding(index)) {
-                                    ForEach(model.draftTheme.tokens.keys.sorted(), id: \.self) { key in Text(key.capitalized).tag(key) }
-                                }
-                            }
-                            if ["text", "clock", "symbol"].contains(node.type) {
-                                LabeledContent(node.type == "symbol" ? "Symbol size" : "Text size", value: "\(Int(node.fontSize ?? 20))")
-                                Slider(value: nodeNumberBinding(index, \.fontSize, fallback: 20), in: 8...120)
-                            }
-                            if node.type == "shape" {
-                                LabeledContent("Corner roundness", value: "\(Int(node.radius ?? 8))")
-                                Slider(value: nodeNumberBinding(index, \.radius, fallback: 8), in: 0...50)
-                            }
-                            Button("Remove element", role: .destructive) {
-                                model.removeElement(componentID: component.id, index: index)
-                                selectedElement = nil
+                    Section {
+                        Button { chooseWidgetPhoto() } label: {
+                            HStack {
+                                Label(loadingWidgetPhoto ? "Loading photo" : "Add photo", systemImage: "photo.badge.plus")
+                                if loadingWidgetPhoto { Spacer(); ProgressView() }
                             }
                         }
-                        Section {
-                            DisclosureGroup("Size and position") {
-                                LabeledContent("Width", value: "\(Int((node.width ?? 0.8) * 100))%")
-                                Slider(value: nodeNumberBinding(index, \.width, fallback: 0.8), in: 0.1...1)
-                                LabeledContent("Height", value: "\(Int((node.height ?? 0.2) * 100))%")
-                                Slider(value: nodeNumberBinding(index, \.height, fallback: 0.2), in: 0.05...1)
-                                Button("Bring forward") { model.reorderElement(componentID: component.id, index: index, direction: 1); selectedElement = min(index + 1, (studioComponent?.root.children?.count ?? 1) - 1) }
-                                Button("Send backward") { model.reorderElement(componentID: component.id, index: index, direction: -1); selectedElement = max(index - 1, 0) }
-                            }
-                        }
-                        Section {
-                            DisclosureGroup("Appearance") {
-                                if ["text", "clock"].contains(node.type) {
-                                    Picker("Font", selection: nodeStringBinding(index, \.fontDesign, fallback: "default")) {
-                                        Text("Default").tag("default")
-                                        Text("Rounded").tag("rounded")
-                                        Text("Serif").tag("serif")
-                                        Text("Monospaced").tag("monospaced")
-                                    }
-                                }
-                                if node.type == "text" {
-                                    Picker("Alignment", selection: nodeStringBinding(index, \.textAlignment, fallback: "leading")) {
-                                        Text("Left").tag("leading")
-                                        Text("Center").tag("center")
-                                        Text("Right").tag("trailing")
-                                    }
-                                }
-                                LabeledContent("Opacity", value: "\(Int((node.opacity ?? 1) * 100))%")
-                                Slider(value: nodeNumberBinding(index, \.opacity, fallback: 1), in: 0...1)
-                            }
-                        }
+                        .disabled(loadingWidgetPhoto)
+                        Text("Make a collage, frame a favorite photo, or use it as the whole widget background.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let index = selectedElement, selectedNode != nil {
+                        RiceElementControls(model: model, componentID: component.id, index: index,
+                                            onReplacePhoto: { chooseWidgetPhoto(replacing: index) },
+                                            onSelect: { selectedElement = $0 })
+                            .id("\(component.id)-\(index)")
                     } else {
                         Section { Text("Tap an element to edit it. Drag it to move it.").foregroundStyle(.secondary) }
+                    }
+                    Section {
+                        DisclosureGroup("Layers") {
+                            ForEach(Array((component.root.children ?? []).enumerated()).reversed(), id: \.offset) { index, node in
+                                Button { selectedElement = index } label: {
+                                    HStack {
+                                        Label(layerTitle(node, index: index), systemImage: layerSymbol(node))
+                                            .foregroundStyle(.primary)
+                                            .lineLimit(1)
+                                        Spacer()
+                                        if selectedElement == index { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                                    }
+                                }
+                                .accessibilityLabel("Select \(layerTitle(node, index: index))")
+                            }
+                        }
                     }
                     Section {
                         DisclosureGroup("Theme colors") {
@@ -329,9 +311,7 @@ struct RiceRootView: View {
                     Button("Shape", systemImage: "square.fill") { addElement("shape") }
                     Button("Symbol", systemImage: "star.fill") { addElement("symbol") }
                     Button("Gradient", systemImage: "circle.lefthalf.filled") { addElement("gradient") }
-                    PhotosPicker(selection: $selectedWidgetPhoto, matching: .images) {
-                        Label("Photo", systemImage: "photo")
-                    }
+                    Button("Photo", systemImage: "photo") { chooseWidgetPhoto() }.disabled(loadingWidgetPhoto)
                 } label: { Label("Add element", systemImage: "plus") }
             }
         }
@@ -358,36 +338,30 @@ struct RiceRootView: View {
 
     private func addElement(_ type: String) {
         guard let component = studioComponent else { return }
-        model.addElement(componentID: component.id, type: type)
-        selectedElement = (studioComponent?.root.children?.count ?? 1) - 1
+        if let index = model.addElement(componentID: component.id, type: type) { selectedElement = index }
     }
 
-    private func nodeTextBinding(_ index: Int) -> Binding<String> {
-        Binding(get: { selectedNode?.text ?? "" }, set: { value in
-            guard let id = studioComponent?.id else { return }
-            model.editNode(componentID: id, path: [index]) { $0.text = String(value.prefix(500)) }
-        })
+    private func chooseWidgetPhoto(replacing index: Int? = nil) {
+        guard !loadingWidgetPhoto, let component = studioComponent else { return }
+        widgetPhotoRequest = WidgetPhotoRequest(componentID: component.id, replacing: index, theme: model.draftTheme)
+        selectedWidgetPhoto = nil
+        showingWidgetPhotoPicker = true
     }
 
-    private func nodeTokenBinding(_ index: Int) -> Binding<String> {
-        Binding(get: { selectedNode?.token ?? "foreground" }, set: { value in
-            guard let id = studioComponent?.id else { return }
-            model.editNode(componentID: id, path: [index]) { $0.token = value }
-        })
+    private func layerTitle(_ node: RiceNode, index: Int) -> String {
+        if node.type == "text", let text = node.text, !text.isEmpty { return text }
+        return "\(node.type == "image" ? "Photo" : node.type.capitalized) \(index + 1)"
     }
 
-    private func nodeNumberBinding(_ index: Int, _ key: WritableKeyPath<RiceNode, Double?>, fallback: Double) -> Binding<Double> {
-        Binding(get: { selectedNode?[keyPath: key] ?? fallback }, set: { value in
-            guard let id = studioComponent?.id else { return }
-            model.editNode(componentID: id, path: [index]) { $0[keyPath: key] = value }
-        })
-    }
-
-    private func nodeStringBinding(_ index: Int, _ key: WritableKeyPath<RiceNode, String?>, fallback: String) -> Binding<String> {
-        Binding(get: { selectedNode?[keyPath: key] ?? fallback }, set: { value in
-            guard let id = studioComponent?.id else { return }
-            model.editNode(componentID: id, path: [index]) { $0[keyPath: key] = value }
-        })
+    private func layerSymbol(_ node: RiceNode) -> String {
+        switch node.type {
+        case "image": "photo"
+        case "text": "textformat"
+        case "clock": "clock"
+        case "symbol": node.text ?? "star.fill"
+        case "gradient": "circle.lefthalf.filled"
+        default: "square.fill"
+        }
     }
 
     private var wallpaperEditor: some View {
@@ -513,7 +487,7 @@ struct RiceRootView: View {
                     if let read = model.lastWidgetRead {
                         LabeledContent("Widget read", value: read.formatted(date: .omitted, time: .shortened))
                     } else {
-                        Text("No widget read yet. If the Home Screen stays unchanged, check that Autoloader's signing profile grants the App Group to Rice and Rice Widgets.")
+                        Text("No widget read yet. Add a Rice widget to your Home Screen, then return here to check its status.")
                     }
                 }
                 Button("Check again") { model.refreshWidgetStatus() }

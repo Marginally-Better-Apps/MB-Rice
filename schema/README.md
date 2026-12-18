@@ -32,4 +32,15 @@ Example:
 
 Each asset declares `id`, `path`, `mimeType`, `length`, `sha256`, and `license`. SHA-256 checks bytes, not author identity or rights. The app accepts a single-frame PNG, JPEG, or static WebP with at most 16 million decoded pixels and 8192 pixels per edge. Files and license text stay local. Exports contain public theme data; slot bindings and App Group state stay on the device.
 
+Additional optional styling fields retain schema version 1. Old themes omit them and keep their previous defaults:
+
+- `rotation` is a finite angle from -180 to 180 degrees.
+- `fontWeight` is `regular`, `medium`, `semibold`, `bold`, or `heavy` for text and clocks.
+- Images use `imageFit` of `fill` or `fit` and `imageShape` of `rectangle`, `rounded`, or `circle`. Rounded frames use `radius`. A circle is centered inside the element's shorter dimension.
+- `imageScale` ranges from 1 to 4. `focalX` and `focalY` range from 0 to 1, selecting the left/top crop at 0 and right/bottom crop at 1. These apply to fill mode; fit mode centers the entire photo and ignores zoom and crop.
+- Images, shapes, and gradients can use `borderWidth` from 0 to 12 points and `borderToken` referring to a declared color token.
+- Gradients can use `gradientEndToken` for their second color and `gradientDirection` of `diagonal`, `horizontal`, or `vertical`.
+
+Canvas scenes use the full widget content area. Legacy stack scenes retain their 16-point padding. Photos are embedded in saved themes and exports; saving removes assets no longer referenced by any component.
+
 Initial limits: 50 MiB archive, 150 MiB total expanded bytes, 512 ZIP entries, 20 MiB per entry, 1 MiB manifest, 512 scene nodes, 24 scene levels, and eight distinct image assets per component. Some limits matter less while only stored ZIP entries are supported. See `RiceLimits` and `RiceValidator` for the executable policy.

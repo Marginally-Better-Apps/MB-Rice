@@ -10,6 +10,7 @@ struct RiceSceneView: View {
     var body: some View {
         scene
             .opacity(node.opacity ?? 1)
+            .rotationEffect(.degrees(node.rotation ?? 0))
             .accessibilityElement(children: .combine)
     }
 
@@ -45,12 +46,12 @@ struct RiceSceneView: View {
         case "text":
             if node.textAlignment == nil {
                 Text(node.text ?? "")
-                    .font(.system(size: (node.fontSize ?? 18) * typeScale, weight: .medium, design: fontDesign))
+                    .font(.system(size: (node.fontSize ?? 18) * typeScale, weight: fontWeight, design: fontDesign))
                     .foregroundStyle(color(node.token))
                     .lineLimit(3).minimumScaleFactor(0.7)
             } else {
                 Text(node.text ?? "")
-                    .font(.system(size: (node.fontSize ?? 18) * typeScale, weight: .medium, design: fontDesign))
+                    .font(.system(size: (node.fontSize ?? 18) * typeScale, weight: fontWeight, design: fontDesign))
                     .foregroundStyle(color(node.token))
                     .multilineTextAlignment(textAlignment)
                     .frame(maxWidth: .infinity, alignment: frameAlignment)
@@ -58,11 +59,11 @@ struct RiceSceneView: View {
             }
         case "clock":
             if node.text == "time" {
-                Text(Date.now, style: .time).font(.system(size: (node.fontSize ?? 32) * typeScale, weight: .semibold, design: fontDesign)).foregroundStyle(color(node.token)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(Date.now, style: .time).font(.system(size: (node.fontSize ?? 32) * typeScale, weight: fontWeight, design: fontDesign)).foregroundStyle(color(node.token)).lineLimit(1).minimumScaleFactor(0.6)
             } else if node.text == "weekday" {
-                Text(Date.now, format: .dateTime.weekday(.wide)).font(.system(size: (node.fontSize ?? 16) * typeScale, design: fontDesign)).foregroundStyle(color(node.token)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(Date.now, format: .dateTime.weekday(.wide)).font(.system(size: (node.fontSize ?? 16) * typeScale, weight: fontWeight, design: fontDesign)).foregroundStyle(color(node.token)).lineLimit(1).minimumScaleFactor(0.6)
             } else {
-                Text(Date.now, style: .date).font(.system(size: (node.fontSize ?? 16) * typeScale, design: fontDesign)).foregroundStyle(color(node.token)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(Date.now, style: .date).font(.system(size: (node.fontSize ?? 16) * typeScale, weight: fontWeight, design: fontDesign)).foregroundStyle(color(node.token)).lineLimit(1).minimumScaleFactor(0.6)
             }
         case "symbol":
             Image(systemName: node.text ?? "star.fill")
@@ -71,11 +72,15 @@ struct RiceSceneView: View {
                 .accessibilityLabel(node.text?.replacingOccurrences(of: ".fill", with: "").replacingOccurrences(of: ".", with: " ") ?? "Symbol")
         case "shape":
             RoundedRectangle(cornerRadius: node.radius ?? 8).fill(color(node.token)).frame(minHeight: 12)
+                .overlay { RoundedRectangle(cornerRadius: node.radius ?? 8).strokeBorder(color(node.borderToken ?? "foreground"), lineWidth: node.borderWidth ?? 0) }
         case "gradient":
-            LinearGradient(colors: [color(node.token), color("background")], startPoint: .topLeading, endPoint: .bottomTrailing)
+            LinearGradient(colors: [color(node.token), color(node.gradientEndToken ?? "background")],
+                           startPoint: gradientPoints.0, endPoint: gradientPoints.1)
+                .clipShape(RoundedRectangle(cornerRadius: node.radius ?? 0))
+                .overlay { RoundedRectangle(cornerRadius: node.radius ?? 0).strokeBorder(color(node.borderToken ?? "foreground"), lineWidth: node.borderWidth ?? 0) }
         case "image":
             if let assetID = node.asset, let image = images[assetID] {
-                Image(uiImage: image).resizable().scaledToFill().clipped()
+                RicePhotoView(node: node, image: image, borderColor: color(node.borderToken ?? "foreground"))
             } else {
                 Image(systemName: "photo").foregroundStyle(color("accent"))
             }
@@ -97,6 +102,25 @@ struct RiceSceneView: View {
         }
     }
 
+    private var fontWeight: Font.Weight {
+        switch node.fontWeight {
+        case "regular": .regular
+        case "semibold": .semibold
+        case "bold": .bold
+        case "heavy": .heavy
+        case "medium": .medium
+        default: node.type == "clock" ? (node.text == "time" ? .semibold : .regular) : .medium
+        }
+    }
+
+    private var gradientPoints: (UnitPoint, UnitPoint) {
+        switch node.gradientDirection {
+        case "horizontal": (.leading, .trailing)
+        case "vertical": (.top, .bottom)
+        default: (.topLeading, .bottomTrailing)
+        }
+    }
+
     private var textAlignment: TextAlignment {
         switch node.textAlignment {
         case "center": .center
@@ -114,6 +138,32 @@ struct RiceSceneView: View {
     }
 }
 
+private struct RicePhotoView: View {
+    let node: RiceNode
+    let image: UIImage
+    let borderColor: Color
+
+    var body: some View {
+        GeometryReader { geometry in
+            let side = min(geometry.size.width, geometry.size.height)
+            let bounds = node.imageShape == "circle" ? CGSize(width: side, height: side) : geometry.size
+            let radius = node.imageShape == "circle" ? side / 2 : (node.imageShape == "rounded" ? (node.radius ?? 16) : 0)
+            let rect = RiceImages.imageRect(imageSize: image.size, bounds: bounds, fit: node.imageFit == "fit",
+                                           zoom: node.imageScale ?? 1, focalX: node.focalX ?? 0.5, focalY: node.focalY ?? 0.5)
+            ZStack {
+                Image(uiImage: image).resizable()
+                    .frame(width: rect.width, height: rect.height)
+                    .position(x: rect.midX, y: rect.midY)
+            }
+            .frame(width: bounds.width, height: bounds.height)
+            .clipShape(RoundedRectangle(cornerRadius: radius))
+            .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(borderColor, lineWidth: node.borderWidth ?? 0) }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+        }
+        .accessibilityLabel("Photo")
+    }
+}
+
 struct RiceComponentView: View {
     let component: RiceComponent
     let theme: RiceManifest
@@ -121,7 +171,7 @@ struct RiceComponentView: View {
 
     var body: some View {
         RiceSceneView(node: component.root, theme: theme, images: images)
-            .padding(16)
+            .padding(component.root.type == "canvas" ? 0 : 16)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .background(Color(hex: theme.tokens[component.background ?? "background"] ?? "#000000") ?? .black)
             .clipShape(RoundedRectangle(cornerRadius: 22))

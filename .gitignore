@@ -7,3 +7,4 @@ artifacts/
 *.xcodeproj/xcuserdata/
 .swiftpm/
 __pycache__/
+.gala/
